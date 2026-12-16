@@ -149,8 +149,9 @@ rc.20 removed.
 No exact (`=`) pins remain. `rsa` lost its pin on 2026-11-21 when 0.10.0
 was released, and locket's `ssh-key` release-candidate pin went on
 2026-12-16 with 0.7.0.
-magnetar-web keeps `typescript` at 6.0.3 because `@astrojs/check` (0.9.12,
-the newest) does not accept 7; its README says so.
+magnetar-web names `typescript` 7.1.1-rc exactly: it type-checks `.astro`
+files through `tsc` and `@astrojs/ts-content-mapper`, which needs 7.1, and
+release candidates promise each other nothing; its README says so.
 
 ## What is not a Cargo crate
 
