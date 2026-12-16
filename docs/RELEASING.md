@@ -146,10 +146,9 @@ ashpd type crosses into libcosmic), and rsa left it when locket stopped
 needing ssh-key's `rsa` feature — the feature that asked for an rsa feature
 rc.20 removed.
 
-Exact (`=`) pins exist in one place: locket's `ssh-key` release candidate
-(0.7.0-rc.12), since release candidates promise each other nothing; its
-manifest says how to move it, and `check` lists a newer release candidate
-when one appears. `rsa` lost its pin on 2026-11-21 when 0.10.0 was released.
+No exact (`=`) pins remain. `rsa` lost its pin on 2026-11-21 when 0.10.0
+was released, and locket's `ssh-key` release-candidate pin went on
+2026-12-16 with 0.7.0.
 magnetar-web keeps `typescript` at 6.0.3 because `@astrojs/check` (0.9.12,
 the newest) does not accept 7; its README says so.
 
