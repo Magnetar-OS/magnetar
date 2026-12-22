@@ -3,7 +3,7 @@ componentName:  magnetar
 
 welcomeStyleCalamares:   false
 welcomeExpandingLogo:    true
-windowExpanding:         normal
+windowExpanding:         noexpand
 windowSize:              1100px,520px
 windowPlacement:         center
 sidebar:                 widget

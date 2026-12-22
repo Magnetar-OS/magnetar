@@ -19,9 +19,22 @@ CONFDIR=/run/magnetar-calamares
 OURS=/usr/share/magnetar/calamares
 LOG=/home/liveuser/magnetar-install.log
 
-die() { echo "magnetar-install: $*" >&2; exit 1; }
+# Started from the dock there is no terminal to read, so what happens is said in
+# notifications as well. They are never worth failing an install over.
+notify() { notify-send -a "Install Magnetar" -i magnetar "$@" 2>/dev/null || true; }
+die() { echo "magnetar-install: $*" >&2; notify -u critical "The installer could not start" "$*"; exit 1; }
+trap 'die "Preparing the installer failed (line $LINENO). Run magnetar-install in a terminal to see why."' ERR
 
 [[ $(id -u) -ne 0 ]] || die "run as the live user, not root; it escalates on its own"
+
+# Before anything slow: a build whose libraries have moved exits before it
+# draws a window.
+command -v calamares >/dev/null || die "Calamares is not on this image."
+missing=$(ldd "$(command -v calamares)" /usr/lib/libcalamares*.so /usr/lib/calamares/modules/*/*.so 2>/dev/null |
+  awk '/not found/ {print $1}' | sort -u | paste -sd' ')
+[[ -z $missing ]] || die "Calamares needs libraries this image does not have: $missing"
+
+notify "Preparing the installer" "Refreshing the package keys. This takes a few seconds."
 
 echo "==> preparing keyrings"
 # Same reasoning as CachyOS's installer: Arch re-signs its keyring often, and a
@@ -45,14 +58,14 @@ sudo pacman-key --init
 sudo pacman-key --populate archlinux cachyos magnetar
 sudo timedatectl set-ntp true || true
 
-echo "==> ensuring Calamares is present"
-sudo pacman -S --needed --noconfirm cachyos-calamares-next
-
 echo "==> assembling configuration"
 sudo rm -rf "$CONFDIR"
 sudo mkdir -p "$CONFDIR"
 sudo cp -a /etc/calamares/. "$CONFDIR/"
 sudo cp /usr/share/calamares/settings_online.conf "$CONFDIR/settings.conf"
+# With -c, Calamares looks for these two under CONFDIR only and will not start
+# without them.
+sudo ln -s /usr/share/calamares/qml /usr/share/calamares/branding "$CONFDIR/"
 
 # Our module overrides win over CachyOS's.
 sudo cp -a "$OURS/modules/." "$CONFDIR/modules/"
@@ -69,4 +82,13 @@ mkdir -p "$(dirname "$LOG")"
 } > "$LOG"
 
 echo "==> starting Calamares"
-exec pkexec-wrapper calamares -c "$CONFDIR" -D6 >> "$LOG" 2>&1
+# Calamares runs as root, where the socket name alone means nothing: it is
+# relative to XDG_RUNTIME_DIR, which pkexec-wrapper does not pass on. Qt then
+# tries Xwayland, which COSMIC gives root no authority for, and aborts. A full
+# path needs no runtime directory.
+[[ ${WAYLAND_DISPLAY:-} == /* || -z ${WAYLAND_DISPLAY:-} ]] ||
+  export WAYLAND_DISPLAY="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
+# The platform theme (cutecosmic) is another variable the wrapper drops. Without
+# it Qt draws its light palette under Magnetar's dark branding.
+pkexec-wrapper env QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-cosmic}" calamares -c "$CONFDIR" -D6 >> "$LOG" 2>&1 ||
+  die "Calamares stopped with an error. The log is $LOG."

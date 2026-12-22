@@ -6,6 +6,25 @@ configuration. The applications keep their own changelogs.
 
 ## [Unreleased]
 
+### Fixed
+
+- The installer starts. Every Calamares CachyOS publishes is linked against an
+  older kpmcore than the one Arch now ships, so "Install Magnetar" exited without
+  opening a window. Magnetar now builds CachyOS's Calamares itself
+  (`magnetar-calamares-engine`), and an ISO whose installer cannot load its
+  libraries no longer builds.
+- The installer says when it is preparing and why it could not start, in a
+  notification. It also no longer replaces Calamares from the repositories
+  before running, which could put a build made for newer libraries on an older
+  ISO.
+- The installer opens under COSMIC and in its colours. It runs as root, and
+  neither the Wayland socket nor the Qt theme setting reached it, so it aborted;
+  with only the first fixed, near-white headings sat on a light background.
+- The installer window keeps its size on the summary page instead of growing
+  under the dock, and the bootloader page shows its previews.
+- "Install Magnetar" is the first icon in the live session's dock. It was only
+  in the application library's System folder.
+
 ### Added
 
 - Space in the file manager previews PDFs, video, audio and archives. COSMIC
@@ -38,7 +57,7 @@ configuration. The applications keep their own changelogs.
   2026-09-30). From upstream: GRUB menus synced with archiso 92, the memtest86+
   boot entries fixed, a reworked display-manager check, `ghostty-terminfo` and
   `kmscon-terminfo` added, `linux-atm` and the leftover broadcom-wl modprobe
-  file dropped, and a GRUB entry for the command line on the LTS kernel. The installer stays on `cachyos-calamares-next`.
+  file dropped, and a GRUB entry for the command line on the LTS kernel.
 - `cutecosmic` is rebuilt for Qt 6.12.1, so it no longer holds `qt6-base` back
   at 6.12.0.
 - Magnetar has a new logo: an M drawn as one stroke, with the star held in

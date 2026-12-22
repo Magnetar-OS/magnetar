@@ -6,5 +6,6 @@ Comment=Install Magnetar to this computer
 Exec=magnetar-install
 Icon=magnetar
 Terminal=false
+StartupWMClass=io.calamares.calamares
 Categories=System;
 Keywords=install;installer;calamares;setup;

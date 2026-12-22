@@ -4,7 +4,7 @@ COSMIC on a CachyOS base: the CachyOS kernel, hardware detection and
 optimised repositories, with the COSMIC desktop and a suite of
 applications built for it.
 
-  Install          "Install Magnetar" in the application library,
+  Install          "Install Magnetar", first in the dock,
                    or run: magnetar-install
   Repository       https://repo.magnetaros.com
   Source           https://github.com/Magnetar-OS/magnetar

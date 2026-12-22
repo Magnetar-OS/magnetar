@@ -2,15 +2,14 @@
 #
 # Magnetar's installer identity and package selection.
 #
-# Owns nothing that cachyos-calamares-next owns. The branding lives in a new
+# Owns nothing that magnetar-calamares-engine (CachyOS's Calamares) owns. The branding lives in a new
 # directory under the branding search path, the module overrides live under
 # /usr/share/magnetar, and magnetar-install assembles a config directory at
-# runtime from CachyOS's plus ours. That matters because the live installer
-# reinstalls cachyos-calamares-next before it runs — anything that overwrote
-# its files would be undone at exactly the wrong moment.
+# runtime from CachyOS's plus ours, so an update of either package never
+# undoes the other.
 pkgname=magnetar-calamares
 pkgver=0.1.0
-pkgrel=11
+pkgrel=12
 pkgdesc="Magnetar installer branding and package selection for Calamares"
 arch=('any')
 url="https://magnetaros.com"
@@ -22,7 +21,10 @@ license=('GPL-3.0-or-later' 'CC-BY-SA-4.0')
 # magnetar-pacman-conf. magnetar-keyring: the live keyring must trust
 # [magnetar] before the target's is copied from it. magnetar-branding: the
 # desktop entry's Icon=magnetar, which moved there from this package.
-depends=('cachyos-calamares-next' 'python' 'polkit' 'magnetar-repos' 'magnetar-keyring'
+# libnotify: magnetar-install reports progress and failures with notify-send.
+# kimageformats, libjxl: the bootloader page's previews are JPEG XL, which
+# nothing else on a COSMIC image teaches Qt to read.
+depends=('magnetar-calamares-engine' 'libnotify' 'kimageformats' 'libjxl' 'python' 'polkit' 'magnetar-repos' 'magnetar-keyring'
          'magnetar-branding>=20260908-2')
 optdepends=('inxi: hardware summary in the install log')
 
