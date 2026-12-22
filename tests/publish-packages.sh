@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # tools/publish-packages.sh — the Packages workflow's publish step — run whole
-# against a throwaway bucket (rclone's S3 server over a directory) and signing key.
+# against a throwaway bucket and signing key. The bucket is rclone's S3 server
+# over a directory, behind a proxy that lists keys in reverse: R2 lists them
+# out of byte order too, and a publisher that trusted the order deleted live
+# packages (2026-12-22).
 #
 # The repository starts as the real one looks after an app was renamed: the
 # editor's pipeline has published magnetar-pencil, which replaces
@@ -76,11 +79,15 @@ mkdir -p "$w/s3"; mv "$seed" "$w/s3/bucket"
 port=$(( 20000 + RANDOM % 20000 ))
 rclone serve s3 --addr "127.0.0.1:$port" --auth-key test,testsecret --vfs-cache-mode off "$w/s3" > "$w/rclone.log" 2>&1 &
 server=$!
-trap 'kill $server 2>/dev/null; rm -rf "$w"' EXIT
-export R2_BUCKET=bucket AWS_ENDPOINT_URL="http://127.0.0.1:$port" AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=testsecret
+python3 "$M/tests/s3-unsorted-proxy.py" "$((port + 1))" "$port" > "$w/proxy.log" 2>&1 &
+proxy=$!
+trap 'kill $server $proxy 2>/dev/null; rm -rf "$w"' EXIT
+export R2_BUCKET=bucket AWS_ENDPOINT_URL="http://127.0.0.1:$((port + 1))" AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=testsecret
 unset AWS_ENDPOINT_URL_S3 AWS_SESSION_TOKEN AWS_PROFILE
 for _ in $(seq 1 50); do aws --region auto s3 ls s3://bucket >/dev/null 2>&1 && break; sleep 0.2; done
 r="$w/s3/bucket"
+listed() { aws --region auto s3api list-objects-v2 --bucket bucket --query 'Contents[].[Key]' --output text; }
+! LC_ALL=C sort -c <(listed) 2>/dev/null || bad "the bucket lists in order, so this test cannot catch what it is for"
 state() { ( cd "$r" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum ); }
 
 # fakeroot: the script checks its result with pacman-key and pacman -Sy, which

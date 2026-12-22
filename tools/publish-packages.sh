@@ -104,11 +104,11 @@ payload() {
 }
 
 # The database in the current directory as the files the bucket serves — real
-# files, not repo-add's symlinks — each signed.
+# files, not repo-add's symlinks (it links the signatures too) — each signed.
 finish_db() {
   # repo-add and repo-remove keep the previous database as *.old and rename
   # its signature to *.old.sig; neither belongs in the published tree.
-  rm -f "$REPO.db" "$REPO.files" ./*.old ./*.old.sig
+  rm -f "$REPO.db" "$REPO.files" "$REPO.db.sig" "$REPO.files.sig" ./*.old ./*.old.sig
   cp "$REPO.db.tar.gz" "$REPO.db"
   cp "$REPO.files.tar.gz" "$REPO.files"
   local db
@@ -120,7 +120,7 @@ finish_db() {
 stage() {
   local pkg f name old dir p sig n superseded gone newer
   mkdir -p "$STAGE"
-  aws s3 sync "s3://$BUCKET" "$STAGE" --only-show-errors --exclude "$LOCK"
+  aws s3 cp "s3://$BUCKET" "$STAGE" --recursive --only-show-errors --exclude "$LOCK"
   cd "$STAGE/x86_64"
   ADDED=(); REMOVED=(); CHANGED=()
   for pkg in "$DIST"/*.pkg.tar.zst; do
@@ -242,17 +242,40 @@ message() {
   local IFS=';'; printf '%s' "${parts[*]}" | sed 's/;/; /g'
 }
 
+# Every key in the bucket but the lock, sorted here. R2 does not list keys in
+# byte order, and `aws s3 sync` walks both sides as if they were: with
+# --delete it removed files that were on both, live ones included. So nothing
+# below syncs; it copies and deletes what comparing two sorted lists names.
+keys() {
+  local out
+  out="$(aws s3api list-objects-v2 --bucket "$BUCKET" --query 'Contents[].[Key]' --output text)" || return 1
+  { grep -vxF -e "$LOCK" -e None <<< "$out" || true; } | LC_ALL=C sort
+}
+
 # Packages first, the databases that name them next, removals last, so no
 # reader is sent to a file that is not there. A package's filename carries its
 # version and its content never changes.
 upload() {
-  aws s3 sync "$STAGE" "s3://$BUCKET" --only-show-errors --size-only \
-    --exclude '*' --include '*.pkg.tar.zst' --include '*.pkg.tar.zst.sig' \
-    --cache-control 'public, max-age=31536000, immutable'
+  local key
+  keys > "$WORK/remote"
+  ( cd "$STAGE" && find -L . -type f -printf '%P\n' ) | LC_ALL=C sort > "$WORK/local"
+  while read -r key; do
+    case "$key" in *.pkg.tar.zst|*.pkg.tar.zst.sig) ;; *) continue ;; esac
+    aws s3 cp "$STAGE/$key" "s3://$BUCKET/$key" --only-show-errors \
+      --cache-control 'public, max-age=31536000, immutable'
+  done < <(LC_ALL=C comm -13 "$WORK/remote" "$WORK/local")
   aws s3 cp "$STAGE" "s3://$BUCKET" --recursive --only-show-errors \
-    --exclude '*.pkg.tar.zst' --exclude '*.pkg.tar.zst.sig' --exclude "$LOCK" \
+    --exclude '*.pkg.tar.zst' --exclude '*.pkg.tar.zst.sig' \
     --cache-control 'no-cache'
-  aws s3 sync "$STAGE" "s3://$BUCKET" --only-show-errors --size-only --delete --exclude "$LOCK"
+  while read -r key; do
+    aws s3 rm "s3://$BUCKET/$key" --only-show-errors
+  done < <(LC_ALL=C comm -23 "$WORK/remote" "$WORK/local")
+  keys > "$WORK/remote"
+  if ! diff "$WORK/local" "$WORK/remote" > "$WORK/differs"; then
+    echo "::error::The bucket $BUCKET does not hold what was published (< staged, > in the bucket):"
+    cat "$WORK/differs"
+    exit 1
+  fi
 }
 
 lock
