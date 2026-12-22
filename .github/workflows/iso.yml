@@ -43,10 +43,10 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      # Packages succeeding means the push to arch-repo was accepted; GitHub
-      # Pages deploys it some minutes later. Until then the repository still
-      # serves the previous versions, and so would this ISO. A pull request's
-      # packages are never published, so there is nothing to wait for.
+      # Packages succeeding means it published what it built, not that every
+      # package of this commit is there: a leg that failed is simply absent. A
+      # pull request's packages are never published, so there is nothing to
+      # wait for.
       - name: "[magnetar] serves this commit's packages"
         if: github.event_name != 'pull_request'
         run: ./tools/check-published.sh --wait 900

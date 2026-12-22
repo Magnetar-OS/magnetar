@@ -5,10 +5,7 @@
 #
 # The ISO installs those packages from the published repository, so an ISO
 # built before they are there carries the previous versions and says nothing
-# about it. Publishing is a push to arch-repo followed by a GitHub Pages
-# deployment, which finishes minutes after the Packages workflow does — so
-# "Packages succeeded" is not yet "the repository serves them". This asks the
-# repository itself, and can wait for it.
+# about it. This asks the repository itself, and can wait for it.
 #
 #   tools/check-published.sh [--wait SECONDS] [repository URL]
 #

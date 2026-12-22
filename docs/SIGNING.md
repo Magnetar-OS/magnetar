@@ -51,7 +51,8 @@ running `pacman-key --lsign-key`.
 What reaches users is signed by the Packages workflow
 (`.github/workflows/packages.yml`) on every push to `main`, and by each app's
 linux-release-kit pipeline when it tags a release. Both use the same key and
-write the same repository, `Magnetar-OS/arch-repo`:
+write the same repository, the Cloudflare R2 bucket `magnetar-pacman` behind
+`repo.magnetaros.com`:
 
 - each new package gets a detached `.sig` (`gpg --detach-sign`);
 - `repo-add` appends it to the existing `magnetar.db.tar.gz`, and the four
@@ -59,17 +60,19 @@ write the same repository, `Magnetar-OS/arch-repo`:
   `.files.tar.gz`) are re-signed;
 - a real `pacman -Sy` and `-Sw`, trusting only the published key and requiring
   a signed database, syncs the staged tree and fetches every new package from
-  it before anything is pushed.
+  it before anything is uploaded;
+- a publisher holds `.publish-lock` in the bucket from reading the databases
+  to writing them, so two releases at once cannot lose each other's entry.
 
 The Packages workflow's half of this is `tools/publish-packages.sh`, which
-`tests/publish-packages.sh` runs whole against a throwaway repository and key.
+`tests/publish-packages.sh` runs whole against a throwaway bucket and key.
 It also finishes renames: when a package in the repository is replaced by
 another one there (`replaces=`, as `magnetar-peek` replaced `peek`), the old
 name is removed from both architectures' databases and directories and the
 databases are re-signed. The app pipelines publish the new name and never
 touch the old one.
 
-The workflows read four repository secrets, set on `Magnetar-OS/magnetar` and
+The workflows read six repository secrets, set on `Magnetar-OS/magnetar` and
 on every app repository:
 
 | Secret | Contents |
@@ -77,7 +80,8 @@ on every app repository:
 | `LINUX_GPG_PRIVATE_KEY` | `~/.config/magnetar/key-backup/magnetar-secret.asc`, armoured or base64 |
 | `LINUX_GPG_PASSPHRASE` | its passphrase |
 | `LINUX_GPG_KEY_ID` | the fingerprint above |
-| `ARCH_REPO_TOKEN` | a token with contents:write on `Magnetar-OS/arch-repo` |
+| `R2_ENDPOINT` | the account's R2 S3 endpoint |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | an object read & write key scoped to `magnetar-pacman` alone; the local copy is `~/.config/magnetar/r2-pacman.env` |
 
 The exported key is passphrase-encrypted, so neither of the first two is
 useful alone. Splitting them is the only benefit a passphrase gives a key that

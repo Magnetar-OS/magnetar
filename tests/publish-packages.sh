@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # tools/publish-packages.sh — the Packages workflow's publish step — run whole
-# against a throwaway arch-repo and signing key.
+# against a throwaway bucket (rclone's S3 server over a directory) and signing key.
 #
 # The repository starts as the real one looks after an app was renamed: the
 # editor's pipeline has published magnetar-pencil, which replaces
 # `pencil<=1.2.0`, in both architectures, and the old `pencil` is still in the
 # databases with its files. One run must then
-#  - add a new distribution package version, signed, and prune every
+#  - add a new distribution package version, signed, and keep one
 #    superseded version;
 #  - finish the rename: `pencil` leaves both databases and both directories,
 #    while a package whose version a `replaces` bound does not cover stays;
@@ -20,7 +20,6 @@ w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 fail=0
 bad() { echo "FAIL: $*"; fail=1; }
 
-export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GNUPGHOME="$w/gnupg"
 mkdir -m 700 "$GNUPGHOME"
 gpg --batch --quiet --passphrase '' --quick-generate-key 'Throwaway repository key <test@example.invalid>' ed25519 sign never 2>/dev/null
@@ -72,16 +71,21 @@ publish_seed "$seed/x86_64" circle-1.0.0-1-x86_64.pkg.tar.zst pencil-1.2.0-1-x86
 publish_seed "$seed/aarch64" circle-1.0.0-1-aarch64.pkg.tar.zst pencil-1.2.0-1-aarch64.pkg.tar.zst \
   magnetar-pencil-1.3.0-1-aarch64.pkg.tar.zst
 
-git init -q --bare -b main "$w/arch-repo.git"
-git -C "$seed" init -q -b main
-git -C "$seed" add -A
-git -C "$seed" -c user.name=seed -c user.email=seed@example.invalid commit -q -m seed
-git -C "$seed" push -q "$w/arch-repo.git" main
-head_of() { git -C "$w/arch-repo.git" rev-parse main; }
+# The bucket: a directory served over S3, so the script's own aws calls run.
+mkdir -p "$w/s3"; mv "$seed" "$w/s3/bucket"
+port=$(( 20000 + RANDOM % 20000 ))
+rclone serve s3 --addr "127.0.0.1:$port" --auth-key test,testsecret --vfs-cache-mode off "$w/s3" > "$w/rclone.log" 2>&1 &
+server=$!
+trap 'kill $server 2>/dev/null; rm -rf "$w"' EXIT
+export R2_BUCKET=bucket AWS_ENDPOINT_URL="http://127.0.0.1:$port" AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=testsecret
+unset AWS_ENDPOINT_URL_S3 AWS_SESSION_TOKEN AWS_PROFILE
+for _ in $(seq 1 50); do aws --region auto s3 ls s3://bucket >/dev/null 2>&1 && break; sleep 0.2; done
+r="$w/s3/bucket"
+state() { ( cd "$r" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum ); }
 
 # fakeroot: the script checks its result with pacman-key and pacman -Sy, which
 # want root, as the workflow's container gives them.
-publish() { ARCH_REPO_REMOTE="$w/arch-repo.git" fakeroot bash "$M/tools/publish-packages.sh" "$1" > "$w/out" 2>&1; }
+publish() { fakeroot bash "$M/tools/publish-packages.sh" "$1" > "$w/out" 2>&1; }
 
 # --- one publish ---------------------------------------------------------------
 mkpkg "$w/dist" magnetar-repos 0.1.0-7 any seven
@@ -89,14 +93,11 @@ mkpkg "$w/dist" magnetar-repos 0.1.0-6 any six          # older than what is pub
 mkpkg "$w/dist" magnetar-settings 0.1.0-1 any settings   # a package's first version
 publish "$w/dist" || { echo "FAIL: publish-packages.sh failed:"; cat "$w/out"; exit 1; }
 
-git clone -q "$w/arch-repo.git" "$w/result"
-r="$w/result"
 has() { [[ -e $r/$1 ]]; }
 entries() { bsdtar -tf "$r/$1/magnetar.db" | sed -n 's|/desc$||p' | sort | paste -sd' '; }
 
 has x86_64/magnetar-repos-0.1.0-7-any.pkg.tar.zst || bad "the new version was not added"
-! has x86_64/magnetar-repos-0.1.0-6-any.pkg.tar.zst || bad "the superseded version was not pruned"
-! has x86_64/magnetar-repos-0.1.0-6-any.pkg.tar.zst.sig || bad "the superseded version's signature was left"
+has x86_64/magnetar-repos-0.1.0-6-any.pkg.tar.zst || bad "the version just superseded was not kept"
 ! has x86_64/magnetar-repos-0.1.0-5-any.pkg.tar.zst || bad "the older superseded version was not pruned"
 ! has x86_64/magnetar-repos-0.1.0-5-any.pkg.tar.zst.sig || bad "a pruned package's signature was left"
 has x86_64/magnetar-settings-0.1.0-1-any.pkg.tar.zst || bad "a package's first version was not added"
@@ -121,15 +122,16 @@ for arch in x86_64 aarch64; do
   done
   cmp -s "$r/$arch/magnetar.db" "$r/$arch/magnetar.db.tar.gz" || bad "$arch: magnetar.db is not its .tar.gz"
   cmp -s "$r/$arch/magnetar.files" "$r/$arch/magnetar.files.tar.gz" || bad "$arch: magnetar.files is not its .tar.gz"
-  [[ ! -L $r/$arch/magnetar.db ]] || bad "$arch: magnetar.db is a symlink, which Pages does not serve"
+  [[ ! -L $r/$arch/magnetar.db ]] || bad "$arch: magnetar.db is a symlink"
 done
-msg="$(git -C "$r" log -1 --format=%s)"
-[[ $msg == *"magnetar-repos 0.1.0-7"* && $msg == *"pencil removed"* ]] || bad "commit message: $msg"
+[[ ! -e $r/.publish-lock ]] || bad "the publish lock was left behind"
+msg="$(grep "^Published: " "$w/out")"
+[[ $msg == *"magnetar-repos 0.1.0-7"* && $msg == *"pencil removed"* ]] || bad "summary: $msg"
 
 # --- the same packages again: nothing to publish ---------------------------------
-before="$(head_of)"
+before="$(state)"
 publish "$w/dist" || { bad "a second run failed:"; cat "$w/out"; }
-[[ $(head_of) == "$before" ]] || bad "a second run with nothing new pushed a commit"
+[[ $(state) == "$before" ]] || bad "a second run with nothing new changed the bucket"
 
 # --- contents changed under a published version ----------------------------------
 mkpkg "$w/dist2" magnetar-repos 0.1.0-7 any 'seven, edited without a pkgrel bump'
@@ -138,7 +140,7 @@ if publish "$w/dist2"; then
 elif ! grep -q 'already published with different contents' "$w/out"; then
   bad "the changed package was refused for another reason:"; cat "$w/out"
 fi
-[[ $(head_of) == "$before" ]] || bad "the refused run pushed a commit"
+[[ $(state) == "$before" ]] || bad "the refused run changed the bucket"
 
 (( fail == 0 )) && echo PASS
 exit "$fail"

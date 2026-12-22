@@ -10,7 +10,7 @@ configuration. The applications keep their own changelogs.
 
 - Space in the file manager previews PDFs, video, audio and archives. COSMIC
   Files' own viewer only opens images and text, and space did nothing on
-  anything else. `magnetar-cosmic-files` is COSMIC Files 1.11.0 with a patch
+  anything else. `magnetar-cosmic-files` is COSMIC Files 1.12.0 with a patch
   that hands those files to the desktop previewer (Peek), and
   `magnetar-desktop` and the installer now install it in place of
   `cosmic-files`. On an existing install, `pacman -Syu` asks to remove
@@ -28,11 +28,19 @@ configuration. The applications keep their own changelogs.
 
 ### Changed
 
-- The ISO is built from CachyOS-Live-ISO as of 2026-11-22 (it was pinned to
+- `repo.magnetaros.com` is served from object storage instead of GitHub Pages.
+  The address, the signing key and `pacman.conf` stay the same. The previous
+  version of each package stays available after an update.
+- The wallpaper collection is its own package, `magnetar-wallpapers`, which
+  `magnetar-desktop` installs. `magnetar-settings` drops from 36 MB to 0.5 MB,
+  so a change to a keybinding no longer downloads every wallpaper again.
+- The ISO is built from CachyOS-Live-ISO as of 2026-12-08 (it was pinned to
   2026-09-30). From upstream: GRUB menus synced with archiso 92, the memtest86+
   boot entries fixed, a reworked display-manager check, `ghostty-terminfo` and
   `kmscon-terminfo` added, `linux-atm` and the leftover broadcom-wl modprobe
-  file dropped. The installer stays on `cachyos-calamares-next`.
+  file dropped, and a GRUB entry for the command line on the LTS kernel. The installer stays on `cachyos-calamares-next`.
+- `cutecosmic` is rebuilt for Qt 6.12.1, so it no longer holds `qt6-base` back
+  at 6.12.0.
 - Magnetar has a new logo: an M drawn as one stroke, with the star held in
   its middle. It replaces the dipole-field mark as the system logo
   (`magnetar-branding`, which COSMIC Settings' About page and fastfetch read

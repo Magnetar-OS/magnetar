@@ -27,6 +27,7 @@ anywhere else.
 | [`iso/`](iso/) | Live ISO. An **overlay** on CachyOS-Live-ISO, not a fork. |
 | [`pkgbuilds/magnetar-repos`](pkgbuilds/magnetar-repos/) | Repository order, signing and locks. |
 | [`pkgbuilds/magnetar-settings`](pkgbuilds/magnetar-settings/) | COSMIC session defaults, via `/etc/skel`. |
+| [`pkgbuilds/magnetar-wallpapers`](pkgbuilds/magnetar-wallpapers/) | The wallpaper collection. |
 | [`pkgbuilds/magnetar-desktop`](pkgbuilds/magnetar-desktop/) | The meta package. Install it and a CachyOS machine becomes Magnetar. |
 | [`pkgbuilds/apps/apps.txt`](pkgbuilds/apps/apps.txt) | The suite, for local ISO-test builds. Releases ship from each app's own repository. |
 | [`pkgbuilds/magnetar-keyring`](pkgbuilds/magnetar-keyring/) | The trust root. Everything else is downstream of it. |
@@ -119,12 +120,11 @@ suite. The order they are used in for a release round is
 
 ## Publishing
 
-`[magnetar]` is [`Magnetar-OS/arch-repo`](https://github.com/Magnetar-OS/arch-repo),
-served at `https://repo.magnetaros.com`. Each app publishes itself when it
+`[magnetar]` is a Cloudflare R2 bucket served at `https://repo.magnetaros.com`. Each app publishes itself when it
 tags a release. The packages under `pkgbuilds/` publish from
 `.github/workflows/packages.yml` on every push to `main`: any version not
 already in the repository is signed, added, and checked with a real
-`pacman -Syw` before the push. **To ship a change to one, bump its `pkgrel`** —
+`pacman -Syw` before the upload. **To ship a change to one, bump its `pkgrel`** —
 an unchanged version is never republished. The same step removes a package
 that another one in the repository replaces, which is how an app's rename is
 finished (`tools/publish-packages.sh`, `tools/repo-superseded.sh`).
@@ -180,6 +180,7 @@ GPL-3.0-or-later, following CachyOS-Live-ISO, which `iso/` derives from.
 
 The artwork is the exception: the wallpapers, ASCII logo, logo, installer
 images and boot splashes under `pkgbuilds/magnetar-settings/`,
+`pkgbuilds/magnetar-wallpapers/`,
 `pkgbuilds/magnetar-branding/`, `pkgbuilds/magnetar-calamares/branding/` and
 `iso/overlay/archiso/{grub,syslinux}/` are licensed
 [CC-BY-SA-4.0](https://creativecommons.org/licenses/by-sa/4.0/). Attribution:

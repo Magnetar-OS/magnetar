@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 #
-# Publish built distribution packages to [magnetar]: stage them into a clone of
-# arch-repo, sign, check the result the way a user's pacman would, and push.
+# Publish built distribution packages to [magnetar]: stage them into a copy of
+# the R2 bucket that serves it, sign, check the result the way a user's pacman
+# would, and upload.
 # The publish job of .github/workflows/packages.yml runs this; it is a script
 # so that tests/publish-packages.sh can run all of it against a throwaway
-# repository and key.
+# bucket and key.
 #
-#   ARCH_REPO_REMOTE=<git remote> tools/publish-packages.sh <dir of built *.pkg.tar.zst>
+#   tools/publish-packages.sh <dir of built *.pkg.tar.zst>
 #
 # Environment:
-#   ARCH_REPO_REMOTE       the arch-repo git remote to clone and push (required)
+#   R2_BUCKET              the bucket behind repo.magnetaros.com (required)
+#   AWS_ENDPOINT_URL, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+#                          the account's R2 endpoint and a key for the bucket
 #   LINUX_GPG_KEY_ID       signing key; default: the first secret key in the keyring
 #   LINUX_GPG_PASSPHRASE   its passphrase
 #
@@ -30,12 +33,51 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 source "$root/branding.env"
 
 DIST="$(cd "${1:?usage: publish-packages.sh <dir of built packages>}" && pwd)"
-REMOTE="${ARCH_REPO_REMOTE:?ARCH_REPO_REMOTE is not set}"
+BUCKET="${R2_BUCKET:?R2_BUCKET is not set}"
+: "${AWS_ENDPOINT_URL:?AWS_ENDPOINT_URL is not set}"
+export AWS_DEFAULT_REGION=auto
 REPO="$DISTRO_REPO_NAME"
 KEY="${LINUX_GPG_KEY_ID:-$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')}"
 [[ -n $KEY ]] || { echo "::error::No signing key: set LINUX_GPG_KEY_ID or import the secret key first."; exit 1; }
-WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
+WORK="$(mktemp -d)"; trap 'unlock; rm -rf "$WORK"' EXIT
 STAGE="$WORK/stage"
+
+# One publisher at a time. The app pipelines (linux-release-kit's
+# arch-repo.yml) write the same databases and take the same lock: an object
+# only one of them can create. One left by a killed job is taken over after 30
+# minutes, by a write that only succeeds on the lock that was read.
+LOCK=.publish-lock
+LOCKED=0
+put_lock() {
+  printf '%s\n' "publish-packages.sh ${GITHUB_RUN_ID:-$HOSTNAME.$$}" > "$WORK/lock"
+  if aws s3api put-object --bucket "$BUCKET" --key "$LOCK" --body "$WORK/lock" "$@" >/dev/null 2>"$WORK/lock.err"; then
+    LOCKED=1; return 0
+  fi
+  grep -qE 'PreconditionFailed|ConditionalRequestConflict|\(412\)|\(409\)' "$WORK/lock.err" && return 1
+  echo "::error::Cannot write to the R2 bucket $BUCKET: $(tr '\n' ' ' < "$WORK/lock.err")"
+  exit 1
+}
+unlock() {
+  (( LOCKED )) || return 0
+  aws s3api delete-object --bucket "$BUCKET" --key "$LOCK" >/dev/null \
+    || echo "::warning::Could not remove $LOCK from $BUCKET; the next publisher takes it over after 30 minutes."
+  LOCKED=0
+}
+lock() {
+  local etag modified
+  for _ in $(seq 1 120); do
+    put_lock --if-none-match '*' && return 0
+    if read -r etag modified < <(aws s3api head-object --bucket "$BUCKET" --key "$LOCK" \
+         --query '[ETag,LastModified]' --output text 2>/dev/null) \
+       && (( $(date +%s) - $(date -d "$modified" +%s) > 1800 )); then
+      echo "::warning::Taking over a publish lock left at $modified"
+      put_lock --if-match "$etag" && return 0
+    fi
+    sleep $(( 10 + RANDOM % 10 ))
+  done
+  echo "::error::Another publisher has held $LOCK in $BUCKET for the whole wait"
+  exit 1
+}
 
 sign() { gpg --batch --yes -u "$KEY" --passphrase "${LINUX_GPG_PASSPHRASE:-}" --detach-sign --output "$1.sig" "$1"; }
 
@@ -61,7 +103,7 @@ payload() {
   rm -rf "$d"
 }
 
-# The database in the current directory as the files Pages serves — real
+# The database in the current directory as the files the bucket serves — real
 # files, not repo-add's symlinks — each signed.
 finish_db() {
   # repo-add and repo-remove keep the previous database as *.old and rename
@@ -76,9 +118,9 @@ finish_db() {
 # Distro packages are x86_64 or `any`; the distribution is x86_64 only, so
 # they go in x86_64/ alone.
 stage() {
-  local pkg f name old dir p sig n site_bytes superseded gone newer
-  rm -rf "$STAGE"
-  git clone -q --depth 1 "$REMOTE" "$STAGE"
+  local pkg f name old dir p sig n superseded gone newer
+  mkdir -p "$STAGE"
+  aws s3 sync "s3://$BUCKET" "$STAGE" --only-show-errors --exclude "$LOCK"
   cd "$STAGE/x86_64"
   ADDED=(); REMOVED=(); CHANGED=()
   for pkg in "$DIST"/*.pkg.tar.zst; do
@@ -111,12 +153,11 @@ stage() {
     cp "$pkg" .
     sign "$f"
     ADDED+=("$f")
-    # Keep no superseded version, as the app pipelines do (keep: '0'): with
-    # one kept for every package on both architectures the site passed the
-    # 950 MiB that leaves room under GitHub Pages' 1 GB limit (2026-11-21).
+    # Keep one superseded version, as the app pipelines do (keep: '1'): a
+    # machine whose database is a little old still finds the file it names.
     name="$(pkgname_of "$f")"
     # (`|| true`: grep exits 1 when this is the package's only version.)
-    files_of "$name" | grep -vx "$f" | while read -r old; do
+    files_of "$name" | grep -vx "$f" | sort -V | head -n -1 | while read -r old; do
       echo "Pruning superseded $old"; rm -f "$old" "$old.sig"
     done || true
   done
@@ -164,16 +205,6 @@ stage() {
   done
 
   for dir in "${CHANGED[@]}"; do ( cd "$dir" && finish_db ); done
-  [ "${#CHANGED[@]}" -gt 0 ] || return 0
-
-  # GitHub Pages will not deploy a site over 1 GB, and says so only after the
-  # push has succeeded — this job would go green while repo.magnetaros.com
-  # kept serving the last database that fit.
-  site_bytes="$(du -sb --exclude=.git . | cut -f1)"
-  if [ "$site_bytes" -gt $((950 * 1024 * 1024)) ]; then
-    echo "::error::The staged arch-repo tree is $((site_bytes / 1024 / 1024)) MiB; GitHub Pages will not deploy a site over 1 GB."
-    exit 1
-  fi
 }
 
 # What a user's machine does: trust only the published key, require
@@ -211,26 +242,25 @@ message() {
   local IFS=';'; printf '%s' "${parts[*]}" | sed 's/;/; /g'
 }
 
-for attempt in 1 2 3; do
-  stage
-  if [ "${#CHANGED[@]}" -eq 0 ]; then
-    echo "Every built version is already in [$REPO], and nothing in it is replaced; nothing to publish."
-    exit 0
-  fi
-  validate
-  MSG="$(message)"
-  git config user.name 'github-actions[bot]'
-  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-  git add -A
-  git commit -q -m "$MSG"
-  # A rejection means an app released meanwhile. Re-stage against its database
-  # rather than rebasing, which would drop one entry.
-  if git push -q origin HEAD:main; then
-    echo "Published: $MSG"
-    exit 0
-  fi
-  echo "::warning::Push rejected (concurrent release?) — re-staging, attempt $((attempt + 1))/3"
-  cd "$root"
-done
-echo "::error::Could not push to Magnetar-OS/arch-repo after 3 attempts"
-exit 1
+# Packages first, the databases that name them next, removals last, so no
+# reader is sent to a file that is not there. A package's filename carries its
+# version and its content never changes.
+upload() {
+  aws s3 sync "$STAGE" "s3://$BUCKET" --only-show-errors --size-only \
+    --exclude '*' --include '*.pkg.tar.zst' --include '*.pkg.tar.zst.sig' \
+    --cache-control 'public, max-age=31536000, immutable'
+  aws s3 cp "$STAGE" "s3://$BUCKET" --recursive --only-show-errors \
+    --exclude '*.pkg.tar.zst' --exclude '*.pkg.tar.zst.sig' --exclude "$LOCK" \
+    --cache-control 'no-cache'
+  aws s3 sync "$STAGE" "s3://$BUCKET" --only-show-errors --size-only --delete --exclude "$LOCK"
+}
+
+lock
+stage
+if [ "${#CHANGED[@]}" -eq 0 ]; then
+  echo "Every built version is already in [$REPO], and nothing in it is replaced; nothing to publish."
+  exit 0
+fi
+validate
+upload
+echo "Published: $(message)"

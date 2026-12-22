@@ -88,6 +88,7 @@ jobs:
           - { pkg: magnetar-keyring,   deps: nodeps }
           - { pkg: magnetar-repos,     deps: nodeps }
           - { pkg: magnetar-settings,  deps: nodeps }
+          - { pkg: magnetar-wallpapers, deps: nodeps }
           - { pkg: magnetar-branding,  deps: nodeps }
           - { pkg: magnetar-desktop,   deps: nodeps }
           - { pkg: magnetar-calamares, deps: nodeps }
@@ -165,11 +166,11 @@ jobs:
       && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     container: { image: 'archlinux:base-devel' }
-    # Every app's release also pushes to arch-repo; this only serialises the
-    # runs of this workflow. Pushes from the apps are handled by the retry.
+    # Every app's release also writes the bucket; this only serialises the runs
+    # of this workflow. The lock publish-packages.sh takes covers the apps.
     concurrency: { group: arch-repo-publish, cancel-in-progress: false }
     steps:
-      - run: pacman -Syu --noconfirm git
+      - run: pacman -Syu --noconfirm git aws-cli-v2
 
       - uses: actions/checkout@v7.0.1
 
@@ -196,15 +197,16 @@ jobs:
           rm -f /tmp/key.asc
 
       # All of it is tools/publish-packages.sh, so that tests/publish-packages.sh
-      # can run the same code against a throwaway repository and key.
-      - name: Stage, validate and push
+      # can run the same code against a throwaway bucket and key.
+      - name: Stage, validate and upload
         env:
-          ARCH_REPO_TOKEN: ${{ secrets.ARCH_REPO_TOKEN }}
+          R2_BUCKET: magnetar-pacman
+          AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           LINUX_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
           LINUX_GPG_KEY_ID: ${{ secrets.LINUX_GPG_KEY_ID }}
         shell: bash
         run: |
           set -euo pipefail
-          [ -n "$ARCH_REPO_TOKEN" ] || { echo "::error::ARCH_REPO_TOKEN is not set."; exit 1; }
-          ARCH_REPO_REMOTE="https://x-access-token:${ARCH_REPO_TOKEN}@github.com/Magnetar-OS/arch-repo.git" \
-            tools/publish-packages.sh dist
+          tools/publish-packages.sh dist
