@@ -65,6 +65,18 @@ jobs:
       - name: Fetch upstream and apply the Magnetar overlay
         run: ./iso/sync.sh
 
+      # An ISO whose installer cannot load its libraries still builds and boots.
+      # Install it here from the ISO's own repositories, which are what mkarchiso
+      # is about to use, and ask the loader.
+      - name: The installer finds its libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          pacman --config build/iso-src/archiso/pacman.conf -Syu --noconfirm magnetar-calamares-engine
+          missing="$(find /usr/bin/calamares /usr/lib/libcalamares*.so /usr/lib/calamares/modules -type f \( -name '*.so' -o -name calamares \) \
+            -exec ldd {} + | awk '/not found/ {print $1}' | sort -u | paste -sd' ')"
+          [ -z "$missing" ] || { echo "::error::Calamares needs $missing, which the repositories no longer carry. Rebuild magnetar-calamares-engine: bump its pkgrel."; exit 1; }
+
       - name: Build
         run: |
           . ./branding.env

@@ -1,0 +1,101 @@
+# Maintainer: Dominikos Pritis <hey@myroomie.gr>
+#
+# CachyOS's Calamares, built here. The source, the build options and package()
+# follow CachyOS's cachyos-calamares PKGBUILD; nothing in it is patched.
+#
+# CachyOS's own binaries are built against whatever boost and kpmcore Arch had
+# that day, and name neither version. In December 2026 Arch was at boost 1.92
+# and kpmcore 26.12 (libkpmcore.so.14) while every Calamares in [cachyos] still
+# linked libkpmcore.so.13: the Magnetar ISO built, booted, and its installer
+# exited without a window.
+#
+# THE VERSIONED DEPENDENCIES ARE DELIBERATE. They are the libraries this links
+# whose soname moves with their version. When Arch moves one, pacman refuses
+# this package, so the build of this package and of the ISO both fail, before
+# anybody downloads an installer that cannot start. Then: rebuild against the
+# new version, move the bounds, bump pkgrel.
+pkgname=magnetar-calamares-engine
+pkgver=3.4.2
+pkgrel=1
+pkgdesc="Calamares installer framework, CachyOS's branch, built for Magnetar"
+arch=('x86_64')
+url="https://github.com/CachyOS/cachyos-calamares"
+license=('GPL-3.0-or-later')
+provides=("calamares=$pkgver")
+conflicts=('calamares')
+depends=(
+  'boost-libs>=1.92.0' 'boost-libs<1.93'
+  'kpmcore>=26.12.0' 'kpmcore<27'
+  'python>=3.14' 'python<3.15'
+  libgucc.so
+  cachyos-installer-libs
+  ckbcomp
+  cryptsetup
+  dmidecode
+  gptfdisk
+  hwinfo
+  kconfig
+  kcoreaddons
+  kcrash
+  ki18n
+  kparts
+  kservice
+  kwidgetsaddons
+  libpwquality
+  mkinitcpio-openswap
+  networkmanager
+  polkit-qt6
+  qt6-declarative
+  qt6-svg
+  rsync
+  solid
+  squashfs-tools
+  upower
+  yaml-cpp
+  qt6-imageformats
+  python-toml # the greetd configuration
+)
+makedepends=(boost cmake doxygen extra-cmake-modules git ninja python-jsonschema
+             python-pyaml python-unidecode qt6-tools)
+_commit=8e5e818ee16b410e669dee00ee4d60594e88b768 # branch cachyos, 2026-12-18
+source=("calamares::git+$url.git#commit=$_commit")
+sha256sums=('SKIP')
+options=('!emptydirs')
+
+prepare() {
+  cd calamares
+  sed -i -e "s|\${CALAMARES_VERSION_MAJOR}.\${CALAMARES_VERSION_MINOR}.\${CALAMARES_VERSION_PATCH}|$pkgver-$pkgrel|g" \
+    -e 's|CALAMARES_VERSION_RC 1|CALAMARES_VERSION_RC 0|g' CMakeLists.txt
+}
+
+build() {
+  export CXXFLAGS+=" -fPIC"
+  cmake -S calamares -B calamares/build -GNinja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DWITH_APPSTREAM=OFF \
+    -DWITH_PYBIND11=OFF \
+    -DWITH_QT6=ON \
+    -DWITH_CACHYOS_INSTALLER=ON \
+    -DSKIP_MODULES="dracut dracutlukscfg \
+      dummycpp dummyprocess dummypython dummypythonqt \
+      finishedq keyboardq license localeq notesqml oemid \
+      openrcdmcryptcfg packagechooserq fsresizer \
+      rawfs mkinitfs contextualprocess interactiveterminal \
+      plasmalnf services-openrc \
+      summaryq tracking usersq webview welcomeq"
+  cmake --build calamares/build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install calamares/build
+  cd calamares
+  install -Dm644 -t "$pkgdir/usr/share/calamares" settings_offline.conf settings_online.conf
+  install -m644 settings_online.conf "$pkgdir/usr/share/calamares/settings.conf"
+  install -d "$pkgdir/etc/calamares/modules"
+  cp -f src/modules/*/*.conf src/modules/netinstall/netinstall.yaml "$pkgdir/etc/calamares/modules/"
+  cp -rf src/scripts src/images "$pkgdir/etc/calamares/"
+  # com.magnetaros.Install.desktop (magnetar-calamares) is the way in.
+  rm -rf "$pkgdir/usr/share/applications"
+}

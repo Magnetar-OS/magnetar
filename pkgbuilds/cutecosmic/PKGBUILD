@@ -3,7 +3,7 @@
 # Qt platform theme for COSMIC. Relays dark mode, colours, fonts, icon theme
 # and file dialogs from COSMIC settings into Qt applications.
 #
-# Magnetar ships Qt applications — cachyos-calamares-next is the installer, and
+# Magnetar ships Qt applications — Calamares is the installer, and
 # it is the first thing anyone sees. Without this it renders as a generic Qt
 # application against a COSMIC desktop, which undoes the point of branding it.
 #

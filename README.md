@@ -168,7 +168,7 @@ Three things this turned up that were not obvious:
 Not done yet, in the order it blocks things:
 
 1. **No install has been run end to end in a VM.** The Calamares config
-   assembly is tested against the real `cachyos-calamares-next` package
+   assembly is tested against the real `magnetar-calamares-engine` package
    (`tests/installer-config.sh`), and every package the installer selects
    resolves against the target's pacman.conf; whether Calamares renders
    correctly under cosmic-comp and completes an install is unknown until an

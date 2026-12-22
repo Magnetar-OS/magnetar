@@ -82,7 +82,7 @@ jobs:
         # `nodeps` for the configuration packages. They have no build step, so
         # their dependencies matter only at install time — and they depend on
         # each other and on the suite, none of which a fresh container has.
-        # cutecosmic and magnetar-cosmic-files compile, so they resolve their
+        # cutecosmic, magnetar-calamares-engine and magnetar-cosmic-files compile, so they resolve their
         # build dependencies.
         include:
           - { pkg: magnetar-keyring,   deps: nodeps }
@@ -93,6 +93,7 @@ jobs:
           - { pkg: magnetar-desktop,   deps: nodeps }
           - { pkg: magnetar-calamares, deps: nodeps }
           - { pkg: cutecosmic,         deps: sync }
+          - { pkg: magnetar-calamares-engine, deps: sync }
           - { pkg: magnetar-cosmic-files, deps: sync }
     steps:
       - name: Add the CachyOS repository

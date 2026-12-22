@@ -17,7 +17,7 @@ jobs:
     container: { image: 'archlinux:base-devel' }
     steps:
       - name: Add the CachyOS repository
-        # tests/installer-config.sh runs against the real cachyos-calamares-next.
+        # tests/installer-config.sh runs against the real Calamares package.
         run: |
           pacman-key --init
           pacman-key --recv-keys F3B607488DB35A47 --keyserver keyserver.ubuntu.com

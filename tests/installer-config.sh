@@ -11,9 +11,9 @@
 #    first limine-update: CachyOS's bootloader module writes `/+CachyOS`, which
 #    limine's tools cannot find on a system called Magnetar.
 #
-# Runs against the real cachyos-calamares-next package: pass the directory it
-# is extracted in, or have [cachyos] configured on this host and the script
-# downloads the current one.
+# Runs against the configuration magnetar-calamares-engine is built from, at the
+# commit its PKGBUILD pins: pass the directory that package is extracted in, or
+# the script fetches the source and lays it out as package() does.
 set -euo pipefail
 M="$(cd "$(dirname "$0")/.." && pwd)"
 CAL="$M/pkgbuilds/magnetar-calamares"
@@ -23,10 +23,15 @@ w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 
 src=${1:-}
 if [[ -z $src ]]; then
-  url=$(pacman -Sp cachyos-calamares-next | tail -n1)
-  curl -fsSL -o "$w/cal.pkg.tar.zst" "$url"
-  mkdir "$w/cal"; bsdtar -xf "$w/cal.pkg.tar.zst" -C "$w/cal" etc/calamares usr/share/calamares/settings_online.conf \
-    usr/lib/calamares/modules/bootloader/main.py
+  commit=$(sed -nE 's/^_commit=([0-9a-f]{40}).*/\1/p' "$M/pkgbuilds/magnetar-calamares-engine/PKGBUILD")
+  git init -q "$w/up"
+  git -C "$w/up" fetch -q --depth 1 https://github.com/CachyOS/cachyos-calamares.git "$commit"
+  git -C "$w/up" checkout -q FETCH_HEAD
+  mkdir -p "$w/cal"/{etc/calamares/modules,usr/share/calamares,usr/lib/calamares/modules/bootloader}
+  cp "$w/up"/src/modules/*/*.conf "$w/up/src/modules/netinstall/netinstall.yaml" "$w/cal/etc/calamares/modules/"
+  cp -R "$w/up/src/scripts" "$w/up/src/images" "$w/cal/etc/calamares/"
+  cp "$w/up/settings_online.conf" "$w/cal/usr/share/calamares/"
+  cp "$w/up/src/modules/bootloader/main.py" "$w/cal/usr/lib/calamares/modules/bootloader/"
   src="$w/cal"
 fi
 
