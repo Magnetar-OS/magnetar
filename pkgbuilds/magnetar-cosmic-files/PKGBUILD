@@ -23,7 +23,7 @@
 # epoch-* tag, check that both patches still apply, and publish.
 pkgname=magnetar-cosmic-files
 _pkgname=cosmic-files
-pkgver=1.11.0
+pkgver=1.12.0
 pkgrel=1
 # No epoch, unlike Arch's cosmic-files: a ':' in the package filename is
 # rejected by actions/upload-artifact, and a new package name has no older
@@ -58,9 +58,9 @@ source=(
   cosmic-files-lto.patch
   cosmic-files-previewer-handoff.patch
 )
-b2sums=('461fa757dec1cd2abac59465199162a3f27bb1e65a7c0e7af72ccfe67cc19968531873287b9968b84f00969e781b60773c478c17cd32e067515610f90e82aee2'
+b2sums=('c0dbeebd854ce43d213b577aa5a7936ef16d8b25d731cad6575640e74780aa1b494abccb3ab5aae3edee6c937bfb4c9aacd9577a8b3963c4f99af3cef2633751'
         '105231f886affb3274d18bbe95d0fc27ba33cb557245ca567caccc9b0f5fbae0b7d92a81c0b2784130659e81b73e374ac735f8ad9b06adad18b4e4fd227164b5'
-        '78f76f1996a3eb3268a90cda78fe508871f5f24591a5e550c3cf7ccefe14870c7c2d8ddcab2d45ff226317ec7a27233dbbe851d9c9900060f0c614bc84a19fad')
+        'c9eb200a2133ec5ccb4eb844069b75aa3ee816e3b94f5a8b7336066016224a4268bb8b9ce87d6f46afd807c1ec7522e87eeb651f2449ef805bd8a7e03a1d59e6')
 
 prepare() {
   cd "$_pkgname"
