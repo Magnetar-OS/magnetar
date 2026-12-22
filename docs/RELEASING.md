@@ -165,10 +165,15 @@ release candidates promise each other nothing; its README says so.
   same pass as the dependencies, library tier first, and fix what the gate
   reports. Changing `rust-version` changes every published crate's manifest,
   so every crates.io crate gets a new version.
-- **[magnetar]'s size**: GitHub Pages refuses a site over 1 GB, and the kit
-  stops at 950 MiB. Every app passes `keep: '0'` and `publish-packages.sh`
-  prunes the same way, so only the newest version of each package is in the
-  repository; older ones stay on their GitHub releases.
+- **[magnetar]**: an R2 bucket, so there is no site size limit. The newest
+  version of each package and the one before it are kept (`keep: '1'` in every
+  app, the same in `publish-packages.sh`); older ones stay on their GitHub
+  releases. Nothing but packages goes in that bucket: every publish copies all
+  of it.
+- **The ISO**: CI builds one after every push that publishes packages. Offer one
+  for download only after installing from it in a VM, on btrfs, and booting the
+  result; then `tools/publish-iso.sh <dir>` signs and uploads it to
+  `iso.magnetaros.com`.
 - **linux-release-kit**: every app pins its workflows to one commit. Move them
   all together; read the kit's commits since the old pin for new required
   inputs, secrets or permissions first.
