@@ -16,7 +16,7 @@ fail=0
 check() {  # $1: where, rest: the names found there
   local where=$1 app; shift
   for app in "${suite[@]}"; do
-    printf '%s\n' "$@" | grep -qx -- "$app" || { echo "FAIL: $where lacks $app"; fail=1; }
+    grep -qx -- "$app" <<<"$(printf '%s\n' "$@")" || { echo "FAIL: $where lacks $app"; fail=1; }
   done
 }
 

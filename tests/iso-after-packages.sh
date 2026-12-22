@@ -16,8 +16,8 @@ bad() { echo "FAIL: $*"; fail=1; }
 # The top-level `on:` mapping of a workflow, comments removed.
 triggers() { awk '/^on:/ {on=1; next} /^[^ #]/ {on=0} on' "$1" | sed 's/[[:space:]]*#.*//'; }
 
-! triggers "$iso" | grep -qE '^  push:' || bad "iso.yml runs on push again"
-triggers "$iso" | grep -A3 -E '^  workflow_run:' | grep -qE '^    workflows: \[Packages\]$' \
+! grep -qE '^  push:' <<<"$(triggers "$iso")" || bad "iso.yml runs on push again"
+grep -qE '^    workflows: \[Packages\]$' <<<"$(triggers "$iso" | grep -A3 -E '^  workflow_run:')" \
   || bad "iso.yml does not follow the Packages workflow"
 grep -qxF 'name: Packages' "$pkgs" || bad "packages.yml is no longer named Packages, which iso.yml follows"
 grep -qF 'tools/check-published.sh --wait' "$iso" \

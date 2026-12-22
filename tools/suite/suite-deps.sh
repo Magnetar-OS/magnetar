@@ -89,8 +89,8 @@ on_crates_io() {
         3) path="3/${name:0:1}/$name" ;;
         *) path="${name:0:2}/${name:2:2}/$name" ;;
     esac
-    curl -fsS "https://index.crates.io/$path" 2>/dev/null |
-        grep -qF "\"vers\":\"$version\""
+    grep -qF "\"vers\":\"$version\"" \
+        <<<"$(curl -fsS "https://index.crates.io/$path" 2>/dev/null)"
 }
 
 # Whether the crate NAME at VERSION, packaged from the workspace at $1 as it

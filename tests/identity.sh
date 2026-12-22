@@ -18,7 +18,7 @@ diff -u "$M/iso/overlay/archiso/airootfs/etc/os-release" "$w/os-release" \
 
 logo=$(sed -n 's/^LOGO=//p' "$M/iso/overlay/archiso/airootfs/etc/os-release")
 (cd "$B" && BUILDDIR="$w/b" PKGDEST="$w/out" SRCDEST="$w/b" makepkg -f --nodeps >/dev/null 2>&1)
-bsdtar -tf "$w"/out/magnetar-branding-*.pkg.tar.zst | grep -qx "usr/share/icons/hicolor/scalable/apps/$logo.svg" \
+grep -qx "usr/share/icons/hicolor/scalable/apps/$logo.svg" <<<"$(bsdtar -tf "$w"/out/magnetar-branding-*.pkg.tar.zst)" \
   || { echo "FAIL: magnetar-branding does not ship the $logo icon os-release names"; fail=1; }
 
 (( fail == 0 )) && echo PASS

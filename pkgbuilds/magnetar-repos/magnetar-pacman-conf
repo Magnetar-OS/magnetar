@@ -47,7 +47,7 @@ is_zen45() {
 # glibc's loader lists the x86-64 levels it supports on this CPU as
 # "x86-64-v4 (supported, searched)".
 supports() {
-  /lib/ld-linux-x86-64.so.2 --help 2>/dev/null | grep -q "^  $1 (supported"
+  grep -q "^  $1 (supported" <<<"$(/lib/ld-linux-x86-64.so.2 --help 2>/dev/null)"
 }
 
 cpu_level() {
