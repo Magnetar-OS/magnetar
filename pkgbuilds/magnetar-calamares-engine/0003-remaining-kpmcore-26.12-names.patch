@@ -1,0 +1,38 @@
+Two more places that read kpmcore's filesystem names, which kpmcore 26.12
+turned from "linuxswap" and "zfs" into "Linux swap" and "ZFS". Not upstream.
+
+- mount: existing swap partitions chosen for the install were not switched on.
+- ChoicePage: the encryption widget got an unknown filesystem, so ZFS's rules
+  for a passphrase were not applied.
+
+diff --git a/src/modules/mount/main.py b/src/modules/mount/main.py
+index bc06484..5d2173a 100644
+--- a/src/modules/mount/main.py
++++ b/src/modules/mount/main.py
+@@ -354,7 +354,7 @@ def run():
+ 
+     # Find existing swap partitions that are part of the installation and enable them now
+     claimed_swap_partitions = [p for p in partitions if p["fs"] == "linuxswap" and p.get("claimed", False)]
+-    plain_swap = [p for p in claimed_swap_partitions if p["fsName"] == "linuxswap"]
++    plain_swap = [p for p in claimed_swap_partitions if "luksMapperName" not in p]
+     luks_swap = [p for p in claimed_swap_partitions if p["fsName"] == "luks" or p["fsName"] == "luks2"]
+     swap_devices = [p["device"] for p in plain_swap] + ["/dev/mapper/" + p["luksMapperName"] for p in luks_swap]
+ 
+diff --git a/src/modules/partition/gui/ChoicePage.cpp b/src/modules/partition/gui/ChoicePage.cpp
+index 385470a..1feb928 100644
+--- a/src/modules/partition/gui/ChoicePage.cpp
++++ b/src/modules/partition/gui/ChoicePage.cpp
+@@ -463,11 +463,11 @@ ChoicePage::onActionChanged()
+     {
+         if ( m_config->installChoice() == InstallChoice::Erase && m_eraseFsTypesChoiceComboBox )
+         {
+-            m_encryptWidget->setFilesystem( FileSystem::typeForName( m_eraseFsTypesChoiceComboBox->currentText() ) );
++            m_encryptWidget->setFilesystem( FileSystem::typeForUntranslatedName( m_eraseFsTypesChoiceComboBox->currentText() ) );
+         }
+         else if ( m_config->installChoice() == InstallChoice::Replace && m_replaceFsTypesChoiceComboBox )
+         {
+-            m_encryptWidget->setFilesystem( FileSystem::typeForName( m_replaceFsTypesChoiceComboBox->currentText() ) );
++            m_encryptWidget->setFilesystem( FileSystem::typeForUntranslatedName( m_replaceFsTypesChoiceComboBox->currentText() ) );
+         }
+     }
+ 

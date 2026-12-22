@@ -1,0 +1,45 @@
+From 201bcb812e502f7e1d250ef2c7b6cd7d548e58a0 Mon Sep 17 00:00:00 2001
+From: dalto <dalto@fastmail.com>
+Date: Sat, 12 Dec 2026 13:14:47 -0600
+Subject: [PATCH] [partition] Add support for kpmcore 26.12
+
+---
+ src/libcalamares/partition/FileSystem.cpp | 4 ++++
+ src/libcalamares/partition/KPMTests.cpp   | 4 ++++
+ 2 files changed, 8 insertions(+)
+
+diff --git a/src/libcalamares/partition/FileSystem.cpp b/src/libcalamares/partition/FileSystem.cpp
+index 3984dff41..09c0bcc11 100644
+--- a/src/libcalamares/partition/FileSystem.cpp
++++ b/src/libcalamares/partition/FileSystem.cpp
+@@ -78,7 +78,11 @@ untranslatedFS( FileSystem::Type t )
+     case FileSystem::Type::ReiserFS:
+         return QStringLiteral( "reiserfs" );
+     default:
++#if WITH_KPMcore > 0x261100
++        return FileSystem::untranslatedNameForType( t );
++#else
+         return FileSystem::nameForType( t, { QStringLiteral( "C" ) } );
++#endif
+     }
+     QT_WARNING_POP
+ }
+diff --git a/src/libcalamares/partition/KPMTests.cpp b/src/libcalamares/partition/KPMTests.cpp
+index 910627902..0ce0577ea 100644
+--- a/src/libcalamares/partition/KPMTests.cpp
++++ b/src/libcalamares/partition/KPMTests.cpp
+@@ -76,7 +76,11 @@ KPMTests::testFSNames()
+     fsNames.reserve( fstypes.count() );
+     for ( const auto t : fstypes )
+     {
++#if WITH_KPMcore > 0x261100
++        QString s = FileSystem::untranslatedNameForType( t );
++#else
+         QString s = FileSystem::nameForType( t, { "C" } );  // Untranslated
++#endif
+         cDebug() << Logger::SubEntry << s;
+         fsNames.append( s );
+     }
+-- 
+2.56.1
+

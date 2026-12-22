@@ -1,7 +1,8 @@
 # Maintainer: Dominikos Pritis <hey@myroomie.gr>
 #
 # CachyOS's Calamares, built here. The source, the build options and package()
-# follow CachyOS's cachyos-calamares PKGBUILD; nothing in it is patched.
+# follow CachyOS's cachyos-calamares PKGBUILD. The only patches make it work with
+# kpmcore 26.12; drop 0001 and 0002 once CachyOS has merged them from Calamares.
 #
 # CachyOS's own binaries are built against whatever boost and kpmcore Arch had
 # that day, and name neither version. In December 2026 Arch was at boost 1.92
@@ -14,6 +15,11 @@
 # this package, so the build of this package and of the ISO both fail, before
 # anybody downloads an installer that cannot start. Then: rebuild against the
 # new version, move the bounds, bump pkgrel.
+#
+# THEN INSTALL FROM THE ISO IN A VM, ON BTRFS, AND BOOT THE RESULT. Compiling is
+# not enough. kpmcore 26.12 changed the filesystem names it returns from "btrfs"
+# to "Btrfs": everything compiled, the installer said "All done", and the system
+# did not boot, because fstab and the kernel command line had lost subvol=/@.
 pkgname=magnetar-calamares-engine
 pkgver=3.4.2
 pkgrel=1
@@ -58,12 +64,22 @@ depends=(
 makedepends=(boost cmake doxygen extra-cmake-modules git ninja python-jsonschema
              python-pyaml python-unidecode qt6-tools)
 _commit=8e5e818ee16b410e669dee00ee4d60594e88b768 # branch cachyos, 2026-12-18
-source=("calamares::git+$url.git#commit=$_commit")
-sha256sums=('SKIP')
+source=("calamares::git+$url.git#commit=$_commit"
+        0001-partition-use-typeForUntranslatedName.patch
+        0002-partition-support-kpmcore-26.12.patch
+        0003-remaining-kpmcore-26.12-names.patch)
+sha256sums=('SKIP'
+            '35b1a3ee3d3ec223ae0618dc3d4d490c41148f546bcefa0fbedac5a7d9ee704b'
+            '1887b8553911159d47bb038b17a9fce9c9c6ca0191ca3de534851220d4e788fe'
+            '2ce90285e84fc4f247fe64c5105fa94e7215e81f7acdcf32deba383c4ac026f0')
 options=('!emptydirs')
 
 prepare() {
   cd calamares
+  local p
+  for p in "$srcdir"/*.patch; do
+    patch -Np1 -i "$p"
+  done
   sed -i -e "s|\${CALAMARES_VERSION_MAJOR}.\${CALAMARES_VERSION_MINOR}.\${CALAMARES_VERSION_PATCH}|$pkgver-$pkgrel|g" \
     -e 's|CALAMARES_VERSION_RC 1|CALAMARES_VERSION_RC 0|g' CMakeLists.txt
 }
