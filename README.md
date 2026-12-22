@@ -165,14 +165,12 @@ Three things this turned up that were not obvious:
 3. **makepkg resolves local `source=` entries by basename**, so nested paths
    never worked. The config packages read from `$startdir` instead.
 
-Not done yet, in the order it blocks things:
+An install has been run end to end in a VM (2026-12-22: UEFI, whole disk, btrfs,
+Limine, in English and in Greek). The installed system boots, logs in, has no
+failed units and takes a `pacman -Syu` with a snapshot either side.
 
-1. **No install has been run end to end in a VM.** The Calamares config
-   assembly is tested against the real `magnetar-calamares-engine` package
-   (`tests/installer-config.sh`), and every package the installer selects
-   resolves against the target's pacman.conf; whether Calamares renders
-   correctly under cosmic-comp and completes an install is unknown until an
-   ISO is built and booted (`tools/test-vm.sh --install`, which needs root).
+Not tested: a BIOS install, encryption, the other filesystems, systemd-boot,
+installing beside another system, and real hardware.
 
 ## Licence
 
