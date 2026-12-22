@@ -13,16 +13,17 @@
 # package upgrade is not a thing this should do.
 pkgname=magnetar-settings
 pkgver=0.1.0
-pkgrel=5
+pkgrel=6
 pkgdesc="COSMIC session defaults for Magnetar"
 arch=('any')
 url="https://github.com/Magnetar-OS/magnetar"
-# The configuration and scripts are GPL; the wallpapers and the ASCII logo are
+# The configuration and scripts are GPL; the wallpaper and the ASCII logo are
 # artwork, CC-BY-SA-4.0 (their upstream copy is magnetar-brand).
 license=('GPL-3.0-or-later' 'CC-BY-SA-4.0')
 
 depends=('cosmic-session' 'cosmic-settings-daemon')
-optdepends=('fastfetch: system summary, with the Magnetar logo')
+optdepends=('fastfetch: system summary, with the Magnetar logo'
+            'magnetar-wallpapers: the rest of the wallpaper collection')
 
 # The two commands system_actions redirects to. Hard dependencies, not
 # optional: a system action pointing at a binary that is not installed is a
@@ -71,17 +72,6 @@ package() {
     "$pkgdir/usr/share/backgrounds/magnetar/magnetar.png"
   install -Dm644 "$startdir/wallpaper/magnetar.svg" \
     "$pkgdir/usr/share/backgrounds/magnetar/magnetar.svg"
-
-  # The rest of the collection, in the same directory so COSMIC's wallpaper
-  # picker lists them, but NOT wired into the config above: these are the
-  # full-colour renders the default deliberately is not. Choosing one is the
-  # user's call, and the picker is where that choice belongs.
-  #
-  # Named for subject and aspect: the `-ultrawide` files are 2.38:1 and will
-  # crop hard on a 16:9 panel, the rest are 1.6:1 to 1.89:1.
-  install -dm755 "$pkgdir/usr/share/backgrounds/magnetar"
-  install -m644 "$startdir/wallpaper/collection"/*.jpg \
-    "$pkgdir/usr/share/backgrounds/magnetar/"
 
   # fastfetch: our logo, and the config that points at it.
   #

@@ -70,7 +70,7 @@ _build() {
 # builds them: sync.sh points [magnetar] at this repository alone, so a name
 # missing here stops pacstrap however long it takes to get there.
 echo "==> distribution packages"
-for p in magnetar-keyring magnetar-repos magnetar-settings magnetar-branding magnetar-desktop magnetar-calamares; do
+for p in magnetar-keyring magnetar-repos magnetar-settings magnetar-wallpapers magnetar-branding magnetar-desktop magnetar-calamares; do
   _build "$root/pkgbuilds/$p" "$p" nodeps
 done
 _build "$root/pkgbuilds/cutecosmic" cutecosmic sync

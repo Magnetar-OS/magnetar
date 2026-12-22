@@ -10,7 +10,7 @@
 #                be able to block the desktop from installing.
 pkgname=magnetar-desktop
 pkgver=0.1.0
-pkgrel=8
+pkgrel=9
 pkgdesc="Magnetar: COSMIC desktop on CachyOS"
 arch=('any')
 url="https://github.com/Magnetar-OS/magnetar"
@@ -47,6 +47,7 @@ depends=(
   'cosmic-icon-theme'
   'cosmic-sound-theme'
   'cosmic-wallpapers'
+  'magnetar-wallpapers'
   'xdg-desktop-portal-cosmic'
 
   # The portal stack. xdg-desktop-portal-cosmic is a backend; without the

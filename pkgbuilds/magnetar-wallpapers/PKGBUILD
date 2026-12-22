@@ -1,0 +1,29 @@
+# Maintainer: Dominikos Pritis <hey@myroomie.gr>
+#
+# The wallpaper collection COSMIC's picker lists. A package of its own because
+# it is 35 MB of JPEG that rarely changes: inside magnetar-settings, every
+# keybinding change made each machine download all of it again.
+#
+# The default wallpaper is not here. magnetar-settings points at it, so
+# magnetar-settings carries it.
+pkgname=magnetar-wallpapers
+pkgver=20260910
+pkgrel=1
+pkgdesc="Wallpaper collection for Magnetar"
+arch=('any')
+url="https://github.com/Magnetar-OS/magnetar"
+# Artwork; the upstream copy is magnetar-brand.
+license=('CC-BY-SA-4.0')
+# magnetar-settings owned these files up to 0.1.0-5.
+conflicts=('magnetar-settings<0.1.0-6')
+
+# No source=(). See the note in magnetar-repos.
+source=()
+sha256sums=()
+
+package() {
+  # Named for subject and aspect: the `-ultrawide` files are 2.38:1 and will
+  # crop hard on a 16:9 panel, the rest are 1.6:1 to 1.89:1.
+  install -dm755 "$pkgdir/usr/share/backgrounds/magnetar"
+  install -m644 "$startdir/collection"/*.jpg "$pkgdir/usr/share/backgrounds/magnetar/"
+}
