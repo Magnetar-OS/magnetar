@@ -52,6 +52,7 @@
      - cosmic-text-editor
      - cosmic-notifications
      - cosmic-osd
+     - cosmic-osk
      - cosmic-idle
      - cosmic-randr
      - cosmic-screenshot
@@ -107,6 +108,9 @@
      # audio firmware
      - alsa-firmware
      - sof-firmware
+     # the login screen's and COSMIC's screen reader switch start orca; without
+     # it the switch does nothing
+     - orca
      # online accounts: Google and Microsoft sign-in for the suite, through
      # GNOME Online Accounts, until Magnetar ships client ids of its own
      - gnome-online-accounts
@@ -128,6 +132,16 @@
      - magnetar-pencil
      - pocket
      - magnetar-accounts
+
+# COSMIC's default dock has Firefox in it, so without this group the dock shows
+# a dead icon and there is nothing to open a link with.
+- name: "Web browser"
+  description: "Firefox"
+  hidden: false
+  selected: true
+  critical: false
+  packages:
+     - firefox
 
 - name: "Gaming"
   description: "Steam, Proton and the CachyOS gaming stack"

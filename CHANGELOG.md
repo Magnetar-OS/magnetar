@@ -20,6 +20,13 @@ configuration. The applications keep their own changelogs.
 - The installer opens under COSMIC and in its colours. It runs as root, and
   neither the Wayland socket nor the Qt theme setting reached it, so it aborted;
   with only the first fixed, near-white headings sat on a light background.
+- An installed system boots. On btrfs, the default, the installer left the
+  subvolume out of `fstab` and the kernel command line, reported success, and
+  the first boot stopped at "Failed to start Switch Root". kpmcore 26.12 renamed
+  its filesystems and Calamares no longer recognised btrfs.
+- An installed system has a web browser (Firefox, which can be deselected), the
+  on-screen keyboard and the Orca screen reader. The dock's browser icon and the
+  login screen's accessibility switches had nothing behind them.
 - The installer window keeps its size on the summary page instead of growing
   under the dock, and the bootloader page shows its previews.
 - "Install Magnetar" is the first icon in the live session's dock. It was only

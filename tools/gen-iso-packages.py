@@ -51,6 +51,7 @@ cosmic-initial-setup
 cosmic-launcher
 cosmic-notifications
 cosmic-osd
+cosmic-osk
 cosmic-player
 cosmic-randr
 cosmic-screenshot
