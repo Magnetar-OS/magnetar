@@ -156,7 +156,7 @@ release candidates promise each other nothing; its README says so.
 ## What is not a Cargo crate
 
 - **Rust toolchain**: every repo's `rust-toolchain.toml` and `rust-version`
-  name the same release (1.100.1 since 2026-11-28; pocket-core and locket's
+  name the same release (1.101.0 since 2026-12-26; pocket-core and locket's
   fuzz workspace carry their own `rust-version`). Edit those places per repo,
   and the few docs that name the pin; never a blind text replace, which has
   rewritten released changelog entries before. A new toolchain brings new
